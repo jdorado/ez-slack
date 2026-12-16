@@ -30,7 +30,8 @@ verify one authorized human-message/native-reply exchange with a matching Slack
 channel/ts receipt. Setup permission is not send authority; `ez slack post` is.
 
 Invited dedicated channels each have a separate native scope; all their human
-members use this agent’s tool authority. Channel controls are `!ez help`,
+members use this agent’s tool authority. Each message reaches you as `<@SENDER>: text`; you are
+`doctor`'s `botUserId`, and a mention of anyone else addresses that person. Channel controls are `!ez help`,
 `!ez status`, `!ez new`, `!ez stop`. The AI is changed by asking the agent in the
 conversation. The plugin has no model runner. To start a
 conversation from any run, `ez slack post --channel C_ID --key KEY --text TEXT

@@ -258,10 +258,10 @@ test('file-only and captioned messages use one core attachment admission and ret
   const p=event(81,'','C123456','123.456');p.event.subtype='file_share';p.event.files=[{id:'F123456'}];
   await f.agent.receive(p);await f.agent.receive(p);await settled(f.agent);
   const body=f.calls.find(c=>c.path==='/v1/runs').body;
-  assert.equal(body.text,'');assert.equal(body.scope,scopeFor(identity.teamId,'C123456','123.456'));
+  assert.equal(body.text,'<@U123456>: ');assert.equal(body.scope,scopeFor(identity.teamId,'C123456','123.456'));
   assert.equal(body.attachment.name,'proof.pdf');assert.equal(downloads,1);
   const caption=event(82,'Read this');caption.event.files=[{id:'F123456'}];await f.agent.receive(caption);await settled(f.agent);
-  assert.equal(f.calls.filter(c=>c.path==='/v1/runs').at(-1).body.text,'Read this');
+  assert.equal(f.calls.filter(c=>c.path==='/v1/runs').at(-1).body.text,'<@U123456>: Read this');
   await assert.rejects(f.agent.receive({...caption,event:{...caption.event,files:[{id:'F654321'}]}}),/event ID reused/);
 });
 test('a file Ez core refuses gets an explicit reply and a closed receipt, not a silent unconfirmed admission', async t => {
@@ -316,7 +316,7 @@ test('a caption starting with !ez on a file is a prompt, not a control',async t=
   f.agent.slack.attachment=async()=>({name:'a.txt',data:Buffer.from('hi').toString('base64')});
   const p=event(96,'!ez new');p.event.files=[{id:'F123456'}];await f.agent.receive(p);await settled(f.agent);
   assert.equal(f.calls.filter(c=>c.body?.action).length,0);
-  assert.equal(f.calls.find(c=>c.path==='/v1/runs').body.text,'!ez new');
+  assert.equal(f.calls.find(c=>c.path==='/v1/runs').body.text,'<@U123456>: !ez new');
 });
 
 const scheduled = (n, scope, extra = {}) => ({id:`r_schedule_${String(n).padStart(64,'0')}`,scope,status:'completed',messages:[{id:'m1',text:`Scheduled ${n}`}],approvals:[],originRunId:`r_app_${'1'.padStart(64,'0')}`,...extra});
@@ -479,8 +479,15 @@ test('the first reply in a thread under the bot\'s own message quotes it for the
   await f.agent.receive(event(3,'Hi','C123456','1234567.222222'));
   await f.agent.receive(event(4,'Plain channel message'));
   await settled(f.agent);
-  assert.deepEqual(f.calls.filter(c=>c.path==='/v1/runs').map(c=>c.body.text),['Replying to your Slack message:\n> Question for Milan: A or B?\n> Context: 12 Main St\n\nB please','And also C','Hi','Plain channel message']);
+  assert.deepEqual(f.calls.filter(c=>c.path==='/v1/runs').map(c=>c.body.text),['Replying to your Slack message:\n> Question for Milan: A or B?\n> Context: 12 Main St\n\n<@U123456>: B please','<@U123456>: And also C','<@U123456>: Hi','<@U123456>: Plain channel message']);
   assert(!(await readFile(join(f.directory,'receipts.json'),'utf8')).includes('Question for Milan'));
+});
+test('each message names its sender, so a tag of a teammate reads as one person addressing another', async t => {
+  const f=await fixture(t);
+  const p=event(1,'<@U777777>','C123456','1234567.444444');p.event.user='U555555';
+  await f.agent.receive(p);await f.agent.receive(event(2,`<@${identity.botUserId}> add 3 leads`));await settled(f.agent);
+  assert.deepEqual(f.calls.filter(c=>c.path==='/v1/runs').map(c=>c.body.text),['<@U555555>: <@U777777>',`<@U123456>: <@${identity.botUserId}> add 3 leads`]);
+  assert.equal((await f.receipts.load()).find(r=>r.key.endsWith('Ev123451')).inputHash,hash('<@U777777>'));
 });
 test('quoting never blocks admission: a failed or oversized root admits the plain reply', async t => {
   const f=await fixture(t);
@@ -489,7 +496,7 @@ test('quoting never blocks admission: a failed or oversized root admits the plai
   f.agent.slack.threadRoot=async()=>({user:identity.botUserId,text:'q'.repeat(3900)});
   await f.agent.receive(event(2,'x'.repeat(15000),'C123456','1234567.333333'));
   await settled(f.agent);
-  assert.deepEqual(f.calls.filter(c=>c.path==='/v1/runs').map(c=>c.body.text.length),[5,15000]);
+  assert.deepEqual(f.calls.filter(c=>c.path==='/v1/runs').map(c=>c.body.text.length),[17,15012]);
 });
 test('post refuses every Slack special mention but allows user mentions', async t => {
   const f=await fixture(t);
