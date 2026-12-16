@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-beta.10
+
+- Name the sender of every message the agent receives: `<@U…>: text`, in Slack's own mention syntax. Every human member of a channel shares the agent's scope, so the agent could not tell who wrote a message or whether a mention was of itself or of a teammate: it answered a person tagging a colleague as an empty mention to itself, and tagged itself while meaning to tag the person it answered. The help and skill point to `ez slack doctor --json`'s existing `botUserId` for the bot's own ID. A message must fit core's 16000-character limit with its sender. Receipts still hash only the message text.
+
 ## 0.1.0-beta.9
 
 - Remove the channel AI controls `!ez ai`, `!ez ai list`, `!ez ai CLI MODEL [EFFORT]`, `!ez ai effort EFFORT`, `!ez model` and `!ez select` (and their slash forms). To change the AI of a channel or thread, ask the agent there: with core 0.81.0 it switches its own AI for that conversation from the next message. Controls are now `help`, `status`, `new` and `stop`; `status` still shows the channel's AI.

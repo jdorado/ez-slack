@@ -26,13 +26,13 @@ export function incoming(payload, identity) {
       !/^Ev[A-Za-z0-9]{5,80}$/.test(payload.event_id ?? '') || e?.type !== 'message' || (e.subtype && !admittedSubtypes.has(e.subtype)) || e.bot_id ||
       !/^[UW][A-Z0-9]{5,40}$/.test(e.user ?? '') || e.user === identity.botUserId ||
       !/^[CG][A-Z0-9]{5,40}$/.test(e.channel ?? '') || !['channel', 'group'].includes(e.channel_type) ||
-      typeof e.text !== 'string' || (!e.text.trim() && !e.files?.length) || e.text.length > 16000 || !/^\d+\.\d+$/.test(e.ts ?? '') ||
+      typeof e.text !== 'string' || (!e.text.trim() && !e.files?.length) || `<@${e.user}>: ${e.text}`.length > 16000 || !/^\d+\.\d+$/.test(e.ts ?? '') ||
       (e.thread_ts !== undefined && !validThreadTs(e.thread_ts)) || (e.subtype === 'thread_broadcast' && e.thread_ts === undefined)) return null;
   if (e.files !== undefined && (!Array.isArray(e.files) || !e.files.length || e.files.length > 20 || e.files.some(f => !/^F[A-Z0-9]{5,40}$/.test(f?.id ?? '')))) return null;
   const files = e.files?.map(f => f.id);
   return { key: `${payload.team_id}:${payload.event_id}`, requestId: `${payload.team_id}:${payload.event_id}`, channel: e.channel,
     scope: scopeFor(payload.team_id, e.channel, e.thread_ts), ...(e.thread_ts === undefined ? {} : {threadTs: e.thread_ts}),
-    text: e.text, ...(files ? {files} : {}), inputHash: hash(files ? JSON.stringify([e.text, files]) : e.text) };
+    user: e.user, text: e.text, ...(files ? {files} : {}), inputHash: hash(files ? JSON.stringify([e.text, files]) : e.text) };
 }
 export function slashIncoming(payload, identity) {
   if (!/^\/ez(?:-[a-z0-9_-]{1,32})?$/.test(payload?.command ?? '') || payload.team_id !== identity.teamId || payload.api_app_id !== identity.appId ||
@@ -183,20 +183,23 @@ export class Channel {
     const readback = await this.core(path);
     return `New conversation in this ${place}: ${presetText(selectedPreset(readback))}.`;
   }
+  // Every human member of a channel shares this agent's scope, so each message names its sender in Slack's own mention
+  // syntax (`<@U…>: text`): the agent tells who wrote it and whom it mentions, itself included. Admission leaves room for it.
   // A thread session starts without history. When the first message of one answers this bot's own message, quote that
-  // message so the agent knows what is being answered. Any failure admits the plain text.
+  // message so the agent knows what is being answered. Any failure admits the message without the quote.
   async quoted(input) {
-    if (input.threadTs === undefined || input.nativeControl) return input.text;
+    const said = `<@${input.user}>: ${input.text}`;
+    if (input.threadTs === undefined) return said;
     let marked = false;
     try {
-      if ((await this.receipts.load()).some(r => r.scope === input.scope && r.runId)) return input.text;
+      if ((await this.receipts.load()).some(r => r.scope === input.scope && r.runId)) return said;
       // Durable marker, as for an attachment: a crash during the lookup leaves a visible unconfirmed input, never a silent loss.
       await this.receipts.change(input.key, r => { r.issue = 'quote_pending'; r.uncertain = true; }); marked = true;
       const root = await this.slack.threadRoot(input.channel, input.threadTs);
-      if (!root || root.user !== this.identity.botUserId || !root.text.trim()) return input.text;
-      const text = `Replying to your Slack message:\n${root.text.split('\n').map(line => `> ${line}`).join('\n')}\n\n${input.text}`;
-      return text.length <= 16000 ? text : input.text;
-    } catch { return input.text; }
+      if (!root || root.user !== this.identity.botUserId || !root.text.trim()) return said;
+      const text = `Replying to your Slack message:\n${root.text.split('\n').map(line => `> ${line}`).join('\n')}\n\n${said}`;
+      return text.length <= 16000 ? text : said;
+    } catch { return said; }
     finally { if (marked) await this.receipts.change(input.key, r => { delete r.issue; r.uncertain = false; }).catch(() => {}); }
   }
   // One message into a channel of this workspace that the bot belongs to, optionally inside a thread. The key makes it
