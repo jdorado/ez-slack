@@ -119,7 +119,9 @@ ez slack doctor --json
 Invite the bot to an explicitly intended channel and send a human text message.
 The bot processes human messages from public/private channels to which it is
 invited. All human members there act with this agent’s owner authority: use
-dedicated trusted channels. Bot messages, edits, other message subtypes (a file
+dedicated trusted channels. Each message reaches the agent as `<@SENDER>: text`,
+so it can tell who wrote it and whom it mentions (`doctor` names the bot's own
+`botUserId`). Bot messages, edits, other message subtypes (a file
 upload and a thread reply sent with “Also send to #channel” are admitted), DMs and other
 workspaces/apps are ignored. Ordinary channel messages continue the channel’s
 conversation. A thread uses its parent message’s `thread_ts` as its separate
@@ -237,7 +239,7 @@ thread message: its own native session, delivered back into that thread. Because
 that session starts without history, its first message is admitted with the bot's
 root message quoted above the reply (`Replying to your Slack message:` and the
 quoted lines); later messages in the thread are not quoted again. If Slack does not
-return the root, the plain reply is admitted. The lookup is marked
+return the root, the reply is admitted without the quote. The lookup is marked
 `quote_pending` in the receipt while it runs, like an attachment download. The
 quote needs the history scopes already in the generated manifest. Only a top-level
 post starts a new thread session: a post made with `--thread` into a thread that

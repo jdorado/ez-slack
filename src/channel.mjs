@@ -26,7 +26,7 @@ export function incoming(payload, identity) {
       !/^Ev[A-Za-z0-9]{5,80}$/.test(payload.event_id ?? '') || e?.type !== 'message' || (e.subtype && !admittedSubtypes.has(e.subtype)) || e.bot_id ||
       !/^[UW][A-Z0-9]{5,40}$/.test(e.user ?? '') || e.user === identity.botUserId ||
       !/^[CG][A-Z0-9]{5,40}$/.test(e.channel ?? '') || !['channel', 'group'].includes(e.channel_type) ||
-      typeof e.text !== 'string' || (!e.text.trim() && !e.files?.length) || e.text.length > 16000 || !/^\d+\.\d+$/.test(e.ts ?? '') ||
+      typeof e.text !== 'string' || (!e.text.trim() && !e.files?.length) || `<@${e.user}>: ${e.text}`.length > 16000 || !/^\d+\.\d+$/.test(e.ts ?? '') ||
       (e.thread_ts !== undefined && !validThreadTs(e.thread_ts)) || (e.subtype === 'thread_broadcast' && e.thread_ts === undefined)) return null;
   if (e.files !== undefined && (!Array.isArray(e.files) || !e.files.length || e.files.length > 20 || e.files.some(f => !/^F[A-Z0-9]{5,40}$/.test(f?.id ?? '')))) return null;
   const files = e.files?.map(f => f.id);
@@ -183,14 +183,12 @@ export class Channel {
     const readback = await this.core(path);
     return `New conversation in this ${place}: ${presetText(selectedPreset(readback))}.`;
   }
-  // The text the agent receives. Every human member of a channel shares this agent's scope, so each message names its
-  // sender in Slack's own mention syntax (`<@U…>: text`); the agent tells who wrote it and who it mentions, itself included.
+  // Every human member of a channel shares this agent's scope, so each message names its sender in Slack's own mention
+  // syntax (`<@U…>: text`): the agent tells who wrote it and whom it mentions, itself included. Admission leaves room for it.
   // A thread session starts without history. When the first message of one answers this bot's own message, quote that
   // message so the agent knows what is being answered. Any failure admits the message without the quote.
   async quoted(input) {
-    if (input.nativeControl) return input.text;
     const said = `<@${input.user}>: ${input.text}`;
-    if (said.length > 16000) return input.text;
     if (input.threadTs === undefined) return said;
     let marked = false;
     try {

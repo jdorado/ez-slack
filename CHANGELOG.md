@@ -2,7 +2,7 @@
 
 ## 0.1.0-beta.10
 
-- Name the sender of every message the agent receives: `<@U…>: text`, in Slack's own mention syntax. Every human member of a channel shares the agent's scope, so the agent could not tell who wrote a message or whether a mention was of itself or of a teammate: it answered a person tagging a colleague as an empty mention to itself, and tagged itself while meaning to tag the person it answered. `ez slack doctor --json` names this bot's own user ID (`botUserId`). Receipts still hash only the message text.
+- Name the sender of every message the agent receives: `<@U…>: text`, in Slack's own mention syntax. Every human member of a channel shares the agent's scope, so the agent could not tell who wrote a message or whether a mention was of itself or of a teammate: it answered a person tagging a colleague as an empty mention to itself, and tagged itself while meaning to tag the person it answered. The help and skill point to `ez slack doctor --json`'s existing `botUserId` for the bot's own ID. A message must fit core's 16000-character limit with its sender. Receipts still hash only the message text.
 
 ## 0.1.0-beta.9
 

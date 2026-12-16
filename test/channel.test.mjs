@@ -488,6 +488,7 @@ test('each message names its sender, so a tag of a teammate reads as one person 
   await f.agent.receive(p);await f.agent.receive(event(2,`<@${identity.botUserId}> add 3 leads`));await settled(f.agent);
   assert.deepEqual(f.calls.filter(c=>c.path==='/v1/runs').map(c=>c.body.text),['<@U555555>: <@U777777>',`<@U123456>: <@${identity.botUserId}> add 3 leads`]);
   assert.equal((await f.receipts.load()).find(r=>r.key.endsWith('Ev123451')).inputHash,hash('<@U777777>'));
+  assert.equal(incoming(event(3,'x'.repeat(16000-12)),identity).text.length,15988);assert.equal(incoming(event(4,'x'.repeat(16000-11)),identity),null);
 });
 test('quoting never blocks admission: a failed or oversized root admits the plain reply', async t => {
   const f=await fixture(t);
